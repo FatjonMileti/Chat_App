@@ -6,10 +6,5 @@ export interface IRedisUser {
   socketId: string;
 }
 
-class RedisUserModel extends RedisModel<IRedisUser> {
-  constructor() {
-    super("users");
-  }
-}
-
-export const RedisUser = new RedisUserModel();
+export const RedisUser = new RedisModel<IRedisUser>("RedisUser");
+export default RedisUser;

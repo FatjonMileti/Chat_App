@@ -1,25 +1,18 @@
-import mongoose from "mongoose";
+import mongoose, { Schema, Document } from "mongoose";
 
-interface IMessage extends mongoose.Document {
+export interface IMessage extends Document {
   conversationId: string;
   senderId: string;
   message: string;
 }
 
-const messageSchema = new mongoose.Schema<IMessage>({
-  conversationId: {
-    type: String,
-  },
-  senderId: {
-    type: String,
-  },
-  message: {
-    type: String,
-  },
-});
+const MessageSchema: Schema = new Schema(
+    {
+      conversationId: { type: String, required: true },
+      senderId: { type: String, required: true },
+      message: { type: String, required: true },
+    },
+    { timestamps: true }
+);
 
-const Messages = mongoose.model<IMessage>("Message", messageSchema);
-
-export default Messages;
-export type { IMessage };
-
+export default mongoose.model<IMessage>("Messages", MessageSchema);

@@ -1,21 +1,14 @@
-import mongoose from "mongoose";
+import mongoose, { Schema, Document } from "mongoose";
 
-interface IConversation extends mongoose.Document {
+export interface IConversation extends Document {
   members: string[];
 }
 
-const conversationSchema = new mongoose.Schema<IConversation>({
-  members: {
-    type: [String],
-    required: true,
-  },
-});
-
-const Conversations = mongoose.model<IConversation>(
-  "Conversation",
-  conversationSchema
+const ConversationSchema: Schema = new Schema(
+    {
+      members: { type: [String], required: true },
+    },
+    { timestamps: true }
 );
 
-export default Conversations;
-export type { IConversation };
-
+export default mongoose.model<IConversation>("Conversations", ConversationSchema);
