@@ -1,4 +1,5 @@
-modules = ["nodejs-20", "web"]
+modules = ["nodejs-20"]
+# modules = ["nodejs-20", "web"]
 [agent]
 expertMode = true
 
@@ -8,53 +9,63 @@ channel = "stable-25_05"
 [workflows]
 runButton = "Project"
 
+# -----------------------------------------------------------
+# Main project workflow
+# -----------------------------------------------------------
 [[workflows.workflow]]
 name = "Project"
 mode = "parallel"
 author = "agent"
 
+# Build frontend + install dependencies (uses package.json build script)
 [[workflows.workflow.tasks]]
 task = "workflow.run"
 args = "Frontend"
 
+# Start backend server
 [[workflows.workflow.tasks]]
 task = "workflow.run"
 args = "Backend"
 
+# -----------------------------------------------------------
+# Frontend workflow
+# -----------------------------------------------------------
 [[workflows.workflow]]
 name = "Frontend"
 author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "cd frontend && npm run dev"
-waitForPort = 5000
+# This automatically installs backend + frontend and builds the frontend
+args = "npm run build"
 
 [workflows.workflow.metadata]
 outputType = "webview"
 
+# -----------------------------------------------------------
+# Backend workflow
+# -----------------------------------------------------------
 [[workflows.workflow]]
 name = "Backend"
 author = "agent"
 
-[workflows.workflow.metadata]
-outputType = "console"
-
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "cd backend && npm run dev"
-waitForPort = 3000
+# This will run: npm run start --prefix backend
+args = "npm run start"
+waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "shell"
+
+# -----------------------------------------------------------
+# Environment
+# -----------------------------------------------------------
+[userenv]
+
+[userenv.shared]
+NODE_ENV = "production"
 
 [[ports]]
 localPort = 5000
 externalPort = 80
-
-[[ports]]
-localPort = 3000
-externalPort = 3000
-
-[userenv]
-
-[userenv.shared]
-JWT_SECRET = "ZQhenxLi+ZsQJuXP0cSsfcfScfGaKHikKvxIXMtcSi0="
-NODE_ENV = "development"

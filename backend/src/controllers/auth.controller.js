@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import cloudinary from "../lib/cloudinary.js";
 
 export const signup = async (req, res) => {
+  console.log("req.body", req.body)
   const { fullName, email, password } = req.body;
   try {
     if (!fullName || !email || !password) {
@@ -48,6 +49,7 @@ export const signup = async (req, res) => {
 };
 
 export const login = async (req, res) => {
+  console.log("req.body", req.body)
   const { email, password } = req.body;
   try {
     const user = await User.findOne({ email });
