@@ -7,6 +7,7 @@ import helmet from "helmet";
 import path from "path";
 
 import { connectDB } from "./lib/db.js";
+import { initRedis } from "./lib/redis.js";
 
 import authRoutes from "./routes/auth.route.js";
 import messageRoutes from "./routes/message.route.js";
@@ -75,4 +76,5 @@ if (process.env.NODE_ENV !== "test") {
 server.listen(PORT, () => {
   console.log("server is running on PORT:" + PORT);
   connectDB();
+  initRedis();
 });

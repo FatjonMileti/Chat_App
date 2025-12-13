@@ -1,6 +1,7 @@
 import { Server } from "socket.io";
 import http from "http";
 import express from "express";
+import { addSocketUser, findSocketUserByUserId, getAllSocketUsers, removeSocketUserByUserId } from "../sevices/socket-user.service.js";
 
 const app = express();
 const server = http.createServer(app);
@@ -12,26 +13,27 @@ const io = new Server(server, {
   },
 });
 
-export function getReceiverSocketId(userId) {
-  return userSocketMap[userId];
+export async function getReceiverSocketId(userId) {
+  const receiverSocket = await findSocketUserByUserId(userId);
+  return receiverSocket?.socketId;
 }
 
-// used to store online users
-const userSocketMap = {}; // {userId: socketId}
-
-io.on("connection", (socket) => {
+io.on("connection", async (socket) => {
   console.log("A user connected", socket.id);
 
   const userId = socket.handshake.query.userId;
-  if (userId) userSocketMap[userId] = socket.id;
+  if (userId) await addSocketUser(userId, socket.id);
 
+  const onlineUsers = await getAllSocketUsers();
+  const onlineUserIds = onlineUsers.map((user) => user.userId);
+  
   // io.emit() is used to send events to all the connected clients
-  io.emit("getOnlineUsers", Object.keys(userSocketMap));
+  io.emit("getOnlineUsers", onlineUserIds)
 
   socket.on("disconnect", () => {
     console.log("A user disconnected", socket.id);
-    delete userSocketMap[userId];
-    io.emit("getOnlineUsers", Object.keys(userSocketMap));
+    removeSocketUserByUserId(userId);
+    io.emit("getOnlineUsers", onlineUsers);
   });
 });
 
