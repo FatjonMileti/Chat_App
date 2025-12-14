@@ -27,8 +27,24 @@ io.on("connection", async (socket) => {
   const onlineUsers = await getAllSocketUsers();
   const onlineUserIds = onlineUsers.map((user) => user.userId);
   
+  
   // io.emit() is used to send events to all the connected clients
   io.emit("getOnlineUsers", onlineUserIds)
+
+  // TYPING EVENTS
+  socket.on("typing", async ({ receiverId }) => {
+    const receiverSocketId = await getReceiverSocketId(receiverId);
+    if (receiverSocketId) {
+      io.to(receiverSocketId).emit("userTyping", { userId });
+    }
+  });
+
+  socket.on("stopTyping", async ({ receiverId }) => {
+    const receiverSocketId = await getReceiverSocketId(receiverId);
+    if (receiverSocketId) {
+      io.to(receiverSocketId).emit("userStopTyping", { userId });
+    }
+  });
 
   socket.on("disconnect", () => {
     console.log("A user disconnected", socket.id);

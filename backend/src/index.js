@@ -12,6 +12,7 @@ import { initRedis } from "./lib/redis.js";
 import authRoutes from "./routes/auth.route.js";
 import messageRoutes from "./routes/message.route.js";
 import { app, server } from "./lib/socket.js";
+import { removeAllSocketUsers } from "./sevices/socket-user.service.js";
 
 dotenv.config();
 
@@ -77,4 +78,5 @@ server.listen(PORT, () => {
   console.log("server is running on PORT:" + PORT);
   connectDB();
   initRedis();
+  removeAllSocketUsers();
 });

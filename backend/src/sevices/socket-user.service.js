@@ -27,3 +27,7 @@ export const removeSocketUserByUserId = async (userId) => {
 export const removeSocketUserBySocketId = async (socketId) => {
   return RedisUser.deleteOne({ socketId });
 };
+
+export const  removeAllSocketUsers = async () => {
+  return RedisUser.deleteMany({});
+}

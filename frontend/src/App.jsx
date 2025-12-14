@@ -16,18 +16,16 @@ import { Toaster } from "react-hot-toast";
 import { useAuthQueries } from "./hooks/useAuthQueries";
 
 const App = () => {
-  const { authUser, onlineUsers } = useAuthStore();
+  const { authUser } = useAuthStore();
   const { checkAuth } = useAuthQueries();
   const { theme } = useThemeStore();
-
-  console.log({ onlineUsers });
 
   useEffect(() => {
     checkAuth.refetch();
   }, []);
 
-  console.log({ authUser });
-
+  
+  
   if (checkAuth.isLoading && !authUser)
     return (
       <div className="flex items-center justify-center h-screen">

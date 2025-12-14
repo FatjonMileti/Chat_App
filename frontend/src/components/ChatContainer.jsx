@@ -15,9 +15,16 @@ const ChatContainer = () => {
     selectedUser,
     subscribeToMessages,
     unsubscribeFromMessages,
+    subscribeToTyping,
+    unsubscribeFromTyping,
   } = useChatStore();
   const { authUser } = useAuthStore();
   const messageEndRef = useRef(null);
+
+  useEffect(() => {
+    subscribeToTyping();
+    return () => unsubscribeFromTyping();
+  }, []);
 
   useEffect(() => {
     getMessages(selectedUser._id);

@@ -5,10 +5,24 @@ import SidebarSkeleton from "./skeletons/SidebarSkeleton";
 import { Users } from "lucide-react";
 
 const Sidebar = () => {
-  const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading } = useChatStore();
+  const {
+    getUsers,
+    users,
+    selectedUser,
+    setSelectedUser,
+    isUsersLoading,
+    subscribeToTyping,
+    unsubscribeFromTyping,
+    typingUsers
+  } = useChatStore();
 
   const { onlineUsers } = useAuthStore();
   const [showOnlineOnly, setShowOnlineOnly] = useState(false);
+
+  useEffect(() => {
+    subscribeToTyping();
+    return () => unsubscribeFromTyping();
+  }, []);
 
   useEffect(() => {
     getUsers();
@@ -38,7 +52,9 @@ const Sidebar = () => {
             />
             <span className="text-sm">Show online only</span>
           </label>
-          <span className="text-xs text-zinc-500">({onlineUsers.length - 1} online)</span>
+          <span className="text-xs text-zinc-500">
+            ({onlineUsers.length - 1} online)
+          </span>
         </div>
       </div>
 
@@ -70,8 +86,14 @@ const Sidebar = () => {
             {/* User info - only visible on larger screens */}
             <div className="hidden lg:block text-left min-w-0">
               <div className="font-medium truncate">{user.fullName}</div>
-              <div className="text-sm text-zinc-400">
-                {onlineUsers.includes(user._id) ? "Online" : "Offline"}
+              <div className="text-sm">
+                {typingUsers?.has(user._id) ? (
+                  <span className="text-primary animate-pulse">Typing...</span>
+                ) : onlineUsers.includes(user._id) ? (
+                  <span className="text-zinc-400">Online</span>
+                ) : (
+                  <span className="text-zinc-500">Offline</span>
+                )}
               </div>
             </div>
           </button>

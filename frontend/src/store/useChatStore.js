@@ -10,6 +10,8 @@ export const useChatStore = create((set, get) => ({
   isUsersLoading: false,
   isMessagesLoading: false,
 
+  isTypingUsers: new Set(),
+
   getUsers: async () => {
     set({ isUsersLoading: true });
     try {
@@ -36,7 +38,10 @@ export const useChatStore = create((set, get) => ({
   sendMessage: async (messageData) => {
     const { selectedUser, messages } = get();
     try {
-      const res = await axiosInstance.post(`/messages/send/${selectedUser._id}`, messageData);
+      const res = await axiosInstance.post(
+        `/messages/send/${selectedUser._id}`,
+        messageData,
+      );
       set({ messages: [...messages, res.data] });
     } catch (error) {
       toast.error(error.response.data.message);
@@ -50,7 +55,8 @@ export const useChatStore = create((set, get) => ({
     const socket = useAuthStore.getState().socket;
 
     socket.on("newMessage", (newMessage) => {
-      const isMessageSentFromSelectedUser = newMessage.senderId === selectedUser._id;
+      const isMessageSentFromSelectedUser =
+        newMessage.senderId === selectedUser._id;
       if (!isMessageSentFromSelectedUser) return;
 
       set({
@@ -65,4 +71,30 @@ export const useChatStore = create((set, get) => ({
   },
 
   setSelectedUser: (selectedUser) => set({ selectedUser }),
+
+  subscribeToTyping: () => {
+    const socket = useAuthStore.getState().socket;
+
+    socket.on("userTyping", ({ userId }) => {
+      set((state) => {
+        const updated = new Set(state.typingUsers);
+        updated.add(userId);
+        return { typingUsers: updated };
+      });
+    });
+
+    socket.on("userStopTyping", ({ userId }) => {
+      set((state) => {
+          const updated = new Set(state.typingUsers);
+          updated.delete(userId);
+          return { typingUsers: updated };
+        });
+    });
+  },
+
+  unsubscribeFromTyping: () => {
+    const socket = useAuthStore.getState().socket;
+    socket.off("userTyping");
+    socket.off("userStopTyping");
+  },
 }));
