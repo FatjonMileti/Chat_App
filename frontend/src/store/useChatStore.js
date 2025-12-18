@@ -49,19 +49,29 @@ export const useChatStore = create((set, get) => ({
   },
 
   subscribeToMessages: () => {
-    const { selectedUser } = get();
-    if (!selectedUser) return;
-
     const socket = useAuthStore.getState().socket;
 
     socket.on("newMessage", (newMessage) => {
-      const isMessageSentFromSelectedUser =
-        newMessage.senderId === selectedUser._id;
-      if (!isMessageSentFromSelectedUser) return;
-
-      set({
-        messages: [...get().messages, newMessage],
-      });
+      const { selectedUser, users } = get();
+      if (selectedUser && newMessage.senderId === selectedUser._id) {
+        set({
+          messages: [...get().messages, newMessage],
+        });
+      } else {
+        // Increment unread count for the sender
+        set((state) => {
+          const updatedUsers = state.users.map((user) =>
+            user._id === newMessage.senderId
+              ? { ...user, unreadCount: (user.unreadCount || 0) + 1 }
+              : user
+          );
+          const sender = updatedUsers.find(u => u._id === newMessage.senderId);
+          if (sender) {
+            toast(`New message from ${sender.fullName}`);
+          }
+          return { users: updatedUsers };
+        });
+      }
     });
   },
 
@@ -70,7 +80,14 @@ export const useChatStore = create((set, get) => ({
     socket.off("newMessage");
   },
 
-  setSelectedUser: (selectedUser) => set({ selectedUser }),
+  setSelectedUser: (selectedUser) => {
+    set((state) => ({
+      selectedUser,
+      users: state.users.map((user) =>
+        user._id === selectedUser._id ? { ...user, unreadCount: 0 } : user
+      ),
+    }));
+  },
 
   subscribeToTyping: () => {
     const socket = useAuthStore.getState().socket;

@@ -75,6 +75,11 @@ const Sidebar = () => {
                 alt={user.name}
                 className="size-12 object-cover rounded-full"
               />
+              {user.unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center font-bold">
+                  {user.unreadCount > 99 ? '99+' : user.unreadCount}
+                </span>
+              )}
               {onlineUsers.includes(user._id) && (
                 <span
                   className="absolute bottom-0 right-0 size-3 bg-green-500 
@@ -85,7 +90,7 @@ const Sidebar = () => {
 
             {/* User info - only visible on larger screens */}
             <div className="hidden lg:block text-left min-w-0">
-              <div className="font-medium truncate">{user.fullName}</div>
+              <div className={`font-medium truncate ${user.unreadCount > 0 ? 'font-bold text-red-500' : ''}`}>{user.fullName}</div>
               <div className="text-sm">
                 {typingUsers?.has(user._id) ? (
                   <span className="text-primary animate-pulse">Typing...</span>
