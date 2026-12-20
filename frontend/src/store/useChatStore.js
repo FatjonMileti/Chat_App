@@ -3,14 +3,17 @@ import toast from "react-hot-toast";
 import { axiosInstance } from "../lib/axios";
 import { useAuthStore } from "./useAuthStore";
 
+const getErrorMessage = (error, fallback) =>
+  error?.response?.data?.message || error?.response?.data?.error || fallback;
+
 export const useChatStore = create((set, get) => ({
   messages: [],
   users: [],
   selectedUser: null,
   isUsersLoading: false,
   isMessagesLoading: false,
-
-  isTypingUsers: new Set(),
+  isSendingMessage: false,
+  typingUsers: new Set(),
 
   getUsers: async () => {
     set({ isUsersLoading: true });
@@ -18,45 +21,70 @@ export const useChatStore = create((set, get) => ({
       const res = await axiosInstance.get("/messages/users");
       set({ users: res.data });
     } catch (error) {
-      toast.error(error.response.data.message);
+      toast.error(getErrorMessage(error, "Failed to load contacts"));
     } finally {
       set({ isUsersLoading: false });
     }
   },
 
   getMessages: async (userId) => {
+    if (!userId) return;
     set({ isMessagesLoading: true });
     try {
       const res = await axiosInstance.get(`/messages/${userId}`);
-      set({ messages: res.data });
+      // Ignore stale responses if the user switched chats while loading
+      if (get().selectedUser?._id === userId) {
+        set({ messages: res.data });
+      }
     } catch (error) {
-      toast.error(error.response.data.message);
+      toast.error(getErrorMessage(error, "Failed to load messages"));
     } finally {
-      set({ isMessagesLoading: false });
+      if (get().selectedUser?._id === userId) {
+        set({ isMessagesLoading: false });
+      }
     }
   },
+
   sendMessage: async (messageData) => {
-    const { selectedUser, messages } = get();
+    const { selectedUser } = get();
+    if (!selectedUser) return false;
+
+    set({ isSendingMessage: true });
     try {
       const res = await axiosInstance.post(
         `/messages/send/${selectedUser._id}`,
-        messageData,
+        messageData
       );
-      set({ messages: [...messages, res.data] });
+      set((state) => ({
+        messages:
+          state.selectedUser?._id === selectedUser._id
+            ? [...state.messages, res.data]
+            : state.messages,
+      }));
+      return true;
     } catch (error) {
-      toast.error(error.response.data.message);
+      toast.error(getErrorMessage(error, "Failed to send message"));
+      return false;
+    } finally {
+      set({ isSendingMessage: false });
     }
   },
 
   subscribeToMessages: () => {
     const socket = useAuthStore.getState().socket;
+    if (!socket) return;
+
+    socket.off("newMessage");
+    socket.off("messagesRead");
 
     socket.on("newMessage", (newMessage) => {
-      const { selectedUser, users } = get();
+      const { selectedUser } = get();
       if (selectedUser && newMessage.senderId === selectedUser._id) {
-        set({
-          messages: [...get().messages, newMessage],
-        });
+        set((state) => ({
+          messages: [...state.messages, newMessage],
+        }));
+        // Mark the newly received message as read while this chat is open
+        axiosInstance.patch(`/messages/read/${selectedUser._id}`).catch(() => {});
       } else {
         // Increment unread count for the sender
         set((state) => {
@@ -65,7 +93,7 @@ export const useChatStore = create((set, get) => ({
               ? { ...user, unreadCount: (user.unreadCount || 0) + 1 }
               : user
           );
-          const sender = updatedUsers.find(u => u._id === newMessage.senderId);
+          const sender = updatedUsers.find((u) => u._id === newMessage.senderId);
           if (sender) {
             toast(`New message from ${sender.fullName}`);
           }
@@ -73,24 +101,44 @@ export const useChatStore = create((set, get) => ({
         });
       }
     });
+
+    socket.on("messagesRead", ({ byUserId }) => {
+      const { selectedUser } = get();
+      if (selectedUser && byUserId === selectedUser._id) {
+        set((state) => ({
+          messages: state.messages.map((msg) =>
+            msg.receiverId === byUserId ? { ...msg, read: true } : msg
+          ),
+        }));
+      }
+    });
   },
 
   unsubscribeFromMessages: () => {
     const socket = useAuthStore.getState().socket;
+    if (!socket) return;
     socket.off("newMessage");
+    socket.off("messagesRead");
   },
 
   setSelectedUser: (selectedUser) => {
     set((state) => ({
       selectedUser,
-      users: selectedUser ? state.users.map((user) =>
-        user._id === selectedUser._id ? { ...user, unreadCount: 0 } : user
-      ) : state.users,
+      messages: selectedUser?._id === state.selectedUser?._id ? state.messages : [],
+      users: selectedUser
+        ? state.users.map((user) =>
+            user._id === selectedUser._id ? { ...user, unreadCount: 0 } : user
+          )
+        : state.users,
     }));
   },
 
   subscribeToTyping: () => {
     const socket = useAuthStore.getState().socket;
+    if (!socket) return;
+
+    socket.off("userTyping");
+    socket.off("userStopTyping");
 
     socket.on("userTyping", ({ userId }) => {
       set((state) => {
@@ -102,16 +150,29 @@ export const useChatStore = create((set, get) => ({
 
     socket.on("userStopTyping", ({ userId }) => {
       set((state) => {
-          const updated = new Set(state.typingUsers);
-          updated.delete(userId);
-          return { typingUsers: updated };
-        });
+        const updated = new Set(state.typingUsers);
+        updated.delete(userId);
+        return { typingUsers: updated };
+      });
     });
   },
 
   unsubscribeFromTyping: () => {
     const socket = useAuthStore.getState().socket;
+    if (!socket) return;
     socket.off("userTyping");
     socket.off("userStopTyping");
+  },
+
+  resetChatState: () => {
+    set({
+      messages: [],
+      users: [],
+      selectedUser: null,
+      isUsersLoading: false,
+      isMessagesLoading: false,
+      isSendingMessage: false,
+      typingUsers: new Set(),
+    });
   },
 }));

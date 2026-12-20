@@ -9,7 +9,6 @@ import ProfilePage from "./pages/ProfilePage";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useAuthStore } from "./store/useAuthStore";
 import { useThemeStore } from "./store/useThemeStore";
-import { useEffect } from "react";
 
 import { Loader } from "lucide-react";
 import { Toaster } from "react-hot-toast";
@@ -17,24 +16,18 @@ import { useAuthQueries } from "./hooks/useAuthQueries";
 
 const App = () => {
   const { authUser } = useAuthStore();
-  const { checkAuth } = useAuthQueries();
+  const { checkAuth } = useAuthQueries({ enableCheckAuth: true });
   const { theme } = useThemeStore();
 
-  useEffect(() => {
-    checkAuth.refetch();
-  }, []);
-
-  
-  
-  if (checkAuth.isLoading && !authUser)
+  if (checkAuth.isPending && !authUser)
     return (
-      <div className="flex items-center justify-center h-screen">
+      <div className="flex items-center justify-center h-screen" data-theme={theme}>
         <Loader className="size-10 animate-spin" />
       </div>
     );
 
   return (
-    <div data-theme={theme}>
+    <div data-theme={theme} className="min-h-screen bg-base-200">
       <Navbar />
 
       <Routes>
@@ -55,6 +48,7 @@ const App = () => {
           path="/profile"
           element={authUser ? <ProfilePage /> : <Navigate to="/login" />}
         />
+        <Route path="*" element={<Navigate to={authUser ? "/" : "/login"} />} />
       </Routes>
 
       <Toaster />

@@ -14,6 +14,7 @@ const messageSchema = new mongoose.Schema(
     },
     text: {
       type: String,
+      trim: true,
     },
     image: {
       type: String,
@@ -25,6 +26,10 @@ const messageSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// Speed up conversation lookups and unread message counts
+messageSchema.index({ senderId: 1, receiverId: 1, createdAt: 1 });
+messageSchema.index({ receiverId: 1, read: 1, senderId: 1 });
 
 const Message = mongoose.model("Message", messageSchema);
 

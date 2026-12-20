@@ -1,16 +1,8 @@
 import { useState } from "react";
-import {
-  Eye,
-  EyeOff,
-  Loader2,
-  Lock,
-  Mail,
-  User,
-} from "lucide-react";
+import { Eye, EyeOff, Loader2, Lock, Mail, User } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import toast from "react-hot-toast";
 
 import { AuthLayout } from "../components/AuthLayout";
 import { SignUpSchema } from "./schemas";
@@ -20,28 +12,26 @@ export const SignUpPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const { signup } = useAuthQueries();
 
-  const { register, handleSubmit } = useForm({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
     resolver: zodResolver(SignUpSchema),
     mode: "onChange",
   });
 
   const onSubmit = (data) => signup.mutate(data);
 
-  const onError = (errors) => {
-    Object.values(errors).forEach(
-      (err) => err?.message && toast.error(err.message),
-    );
-  };
-
   return (
     <AuthLayout
       title="Create Account"
       subtitle="Get started with your free account"
     >
-      <form onSubmit={handleSubmit(onSubmit, onError)} className="space-y-6">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
         {/* FULL NAME */}
         <div className="form-control">
-          <label className="label">
+          <label className="label" htmlFor="signup-name">
             <span className="label-text font-medium">Full Name</span>
           </label>
           <div className="relative">
@@ -49,17 +39,22 @@ export const SignUpPage = () => {
               <User className="size-5 text-base-content/40" />
             </div>
             <input
+              id="signup-name"
               type="text"
-              className="input input-bordered w-full pl-10"
+              autoComplete="name"
+              className={`input input-bordered w-full pl-10 ${errors.fullName ? "input-error" : ""}`}
               placeholder="John Doe"
               {...register("fullName")}
             />
           </div>
+          {errors.fullName && (
+            <span className="text-error text-xs mt-1">{errors.fullName.message}</span>
+          )}
         </div>
 
         {/* EMAIL */}
         <div className="form-control">
-          <label className="label">
+          <label className="label" htmlFor="signup-email">
             <span className="label-text font-medium">Email</span>
           </label>
           <div className="relative">
@@ -67,17 +62,22 @@ export const SignUpPage = () => {
               <Mail className="size-5 text-base-content/40" />
             </div>
             <input
+              id="signup-email"
               type="email"
-              className="input input-bordered w-full pl-10"
+              autoComplete="email"
+              className={`input input-bordered w-full pl-10 ${errors.email ? "input-error" : ""}`}
               placeholder="you@example.com"
               {...register("email")}
             />
           </div>
+          {errors.email && (
+            <span className="text-error text-xs mt-1">{errors.email.message}</span>
+          )}
         </div>
 
         {/* PASSWORD */}
         <div className="form-control">
-          <label className="label">
+          <label className="label" htmlFor="signup-password">
             <span className="label-text font-medium">Password</span>
           </label>
           <div className="relative">
@@ -85,8 +85,10 @@ export const SignUpPage = () => {
               <Lock className="size-5 text-base-content/40" />
             </div>
             <input
+              id="signup-password"
               type={showPassword ? "text" : "password"}
-              className="input input-bordered w-full pl-10"
+              autoComplete="new-password"
+              className={`input input-bordered w-full pl-10 pr-10 ${errors.password ? "input-error" : ""}`}
               placeholder="••••••••"
               {...register("password")}
             />
@@ -94,6 +96,7 @@ export const SignUpPage = () => {
               type="button"
               className="absolute inset-y-0 right-0 pr-3 flex items-center"
               onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
             >
               {showPassword ? (
                 <EyeOff className="size-5 text-base-content/40" />
@@ -102,6 +105,9 @@ export const SignUpPage = () => {
               )}
             </button>
           </div>
+          {errors.password && (
+            <span className="text-error text-xs mt-1">{errors.password.message}</span>
+          )}
         </div>
 
         {/* SUBMIT */}

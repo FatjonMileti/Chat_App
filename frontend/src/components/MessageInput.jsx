@@ -1,37 +1,82 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useChatStore } from "../store/useChatStore";
-import { Image, Send, X } from "lucide-react";
+import { Image, Loader2, Send, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "../store/useAuthStore";
+
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 const MessageInput = () => {
   const [text, setText] = useState("");
   const [imagePreview, setImagePreview] = useState(null);
   const fileInputRef = useRef(null);
-  const { sendMessage, selectedUser } = useChatStore();
-
-  const socket = useAuthStore((state) => state.socket);
   const typingTimeoutRef = useRef(null);
+  const isTypingRef = useRef(false);
+
+  const { sendMessage, selectedUser, isSendingMessage } = useChatStore();
+  const socket = useAuthStore((state) => state.socket);
+
+  const stopTyping = useCallback(
+    (receiverId) => {
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = null;
+      }
+      if (isTypingRef.current && receiverId) {
+        socket?.emit("stopTyping", { receiverId });
+        isTypingRef.current = false;
+      }
+    },
+    [socket]
+  );
+
+  // Clean up typing indicator when switching chats or unmounting
+  useEffect(() => {
+    const activeReceiverId = selectedUser?._id;
+    return () => {
+      stopTyping(activeReceiverId);
+    };
+  }, [selectedUser?._id, stopTyping]);
 
   const handleTyping = () => {
-    socket.emit("typing", { receiverId: selectedUser._id });
+    const receiverId = selectedUser?._id;
+    if (!receiverId || !socket) return;
 
-    clearTimeout(typingTimeoutRef.current);
+    if (!isTypingRef.current) {
+      socket.emit("typing", { receiverId });
+      isTypingRef.current = true;
+    }
+
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+    }
     typingTimeoutRef.current = setTimeout(() => {
-      socket.emit("stopTyping", { receiverId: selectedUser._id });
-    }, 3000);
+      stopTyping(receiverId);
+    }, 2500);
   };
 
   const handleImageChange = (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
+    if (!file) return;
+
     if (!file.type.startsWith("image/")) {
       toast.error("Please select an image file");
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE_BYTES) {
+      toast.error("Image must be smaller than 5 MB");
+      e.target.value = "";
       return;
     }
 
     const reader = new FileReader();
     reader.onloadend = () => {
       setImagePreview(reader.result);
+    };
+    reader.onerror = () => {
+      toast.error("Failed to read image file");
     };
     reader.readAsDataURL(file);
   };
@@ -43,38 +88,36 @@ const MessageInput = () => {
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
-    if (!text.trim() && !imagePreview) return;
+    if ((!text.trim() && !imagePreview) || isSendingMessage || !selectedUser) return;
 
-    try {
-      await sendMessage({
-        text: text.trim(),
-        image: imagePreview,
-      });
+    const sent = await sendMessage({
+      text: text.trim(),
+      image: imagePreview,
+    });
 
-      // Clear form
+    if (sent) {
+      stopTyping(selectedUser._id);
       setText("");
       setImagePreview(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
-    } catch (error) {
-      console.error("Failed to send message:", error);
     }
   };
 
   return (
-    <div className="p-4 w-full">
+    <div className="p-4 w-full border-t border-base-300">
       {imagePreview && (
         <div className="mb-3 flex items-center gap-2">
           <div className="relative">
             <img
               src={imagePreview}
               alt="Preview"
-              className="w-20 h-20 object-cover rounded-lg border border-zinc-700"
+              className="w-20 h-20 object-cover rounded-lg border border-base-300"
             />
             <button
               onClick={removeImage}
-              className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-base-300
-              flex items-center justify-center"
+              className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-base-300 flex items-center justify-center"
               type="button"
+              aria-label="Remove image"
             >
               <X className="size-3" />
             </button>
@@ -83,7 +126,7 @@ const MessageInput = () => {
       )}
 
       <form onSubmit={handleSendMessage} className="flex items-center gap-2">
-        <div className="flex-1 flex gap-2">
+        <div className="flex-1 flex items-center gap-2">
           <input
             type="text"
             className="w-full input input-bordered rounded-lg input-sm sm:input-md"
@@ -93,10 +136,11 @@ const MessageInput = () => {
               setText(e.target.value);
               handleTyping();
             }}
+            disabled={isSendingMessage}
           />
           <input
             type="file"
-            accept="image/*"
+            accept="image/png,image/jpeg,image/gif,image/webp"
             className="hidden"
             ref={fileInputRef}
             onChange={handleImageChange}
@@ -104,19 +148,27 @@ const MessageInput = () => {
 
           <button
             type="button"
-            className={`hidden sm:flex btn btn-circle
-                     ${imagePreview ? "text-emerald-500" : "text-zinc-400"}`}
+            className={`btn btn-sm sm:btn-md btn-circle ${
+              imagePreview ? "text-emerald-500" : "text-base-content/60"
+            }`}
             onClick={() => fileInputRef.current?.click()}
+            disabled={isSendingMessage}
+            aria-label="Attach image"
           >
             <Image size={20} />
           </button>
         </div>
         <button
           type="submit"
-          className="btn btn-sm btn-circle"
-          disabled={!text.trim() && !imagePreview}
+          className="btn btn-sm sm:btn-md btn-circle btn-primary"
+          disabled={(!text.trim() && !imagePreview) || isSendingMessage}
+          aria-label="Send message"
         >
-          <Send size={22} />
+          {isSendingMessage ? (
+            <Loader2 size={20} className="animate-spin" />
+          ) : (
+            <Send size={20} />
+          )}
         </button>
       </form>
     </div>

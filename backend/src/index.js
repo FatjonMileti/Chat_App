@@ -1,9 +1,8 @@
+import "dotenv/config";
 import express from "express";
-import dotenv from "dotenv";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import helmet from "helmet";
-
 import path from "path";
 
 import { connectDB } from "./lib/db.js";
@@ -14,36 +13,26 @@ import messageRoutes from "./routes/message.route.js";
 import { app, server } from "./lib/socket.js";
 import { removeAllSocketUsers } from "./sevices/socket-user.service.js";
 
-dotenv.config();
-
 const PORT = process.env.PORT || 3000;
 const __dirname = path.resolve();
 
-app.use(express.json());
+const allowedOrigins = process.env.CLIENT_URL
+  ? process.env.CLIENT_URL.split(",").map((origin) => origin.trim())
+  : true;
+
+app.use(express.json({ limit: "10mb" }));
 app.use(cookieParser());
 app.use(
   cors({
-    // origin: "https://cb60b5ed-8b18-4c50-9d39-2ab765b252dd-00-gm1mdbgxcy4s.picard.replit.dev/",
-    // origin: "http://localhost:5173",
-    // credentials: true,
+    origin: allowedOrigins,
+    credentials: true,
   })
 );
 
-app.use((req, res, next) => {
-  res.setHeader(
-    "Content-Security-Policy",
-    [
-      "default-src 'self'",
-      "img-src 'self' data: https:",
-      "script-src 'self' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'",
-      "connect-src 'self' https: wss:",
-      "font-src 'self' https:",
-      "frame-ancestors 'none'"
-    ].join("; ")
-  );
-  next();
-});
+const connectSrc =
+  process.env.NODE_ENV === "production"
+    ? ["'self'", "https:", "wss:"]
+    : ["'self'", "https:", "wss:", "http://localhost:*", "ws://localhost:*"];
 
 app.use(
   helmet({
@@ -53,30 +42,52 @@ app.use(
         imgSrc: ["'self'", "data:", "https:"],
         scriptSrc: ["'self'", "'unsafe-inline'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
-        connectSrc: ["'self'", "https:", "wss:"],
+        connectSrc,
         fontSrc: ["'self'", "https:"],
         frameAncestors: ["'none'"],
-      }
-    }
+      },
+    },
   })
 );
 
-
 app.use("/api/auth", authRoutes);
 app.use("/api/messages", messageRoutes);
+
+// Return JSON 404 for unknown API routes instead of serving index.html
+app.use("/api/*", (req, res) => {
+  res.status(404).json({ message: "API route not found" });
+});
 
 if (process.env.NODE_ENV !== "test") {
   app.use(express.static(path.join(__dirname, "../frontend/dist")));
 
   app.get("*", (req, res) => {
-    console.log("serving index.html")
     res.sendFile(path.join(__dirname, "../frontend", "dist", "index.html"));
   });
 }
 
-server.listen(PORT, () => {
-  console.log("server is running on PORT:" + PORT);
-  connectDB();
-  initRedis();
-  removeAllSocketUsers();
+// Global error handler (e.g. malformed JSON or payload too large)
+app.use((err, req, res, next) => {
+  if (err?.type === "entity.too.large") {
+    return res.status(413).json({ message: "Payload too large. Please upload a smaller image." });
+  }
+  if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+    return res.status(400).json({ message: "Invalid JSON payload" });
+  }
+  console.error("Unhandled server error:", err);
+  res.status(500).json({ message: "Internal Server Error" });
 });
+
+const startServer = async () => {
+  await connectDB();
+  const redisReady = await initRedis();
+  if (redisReady) {
+    await removeAllSocketUsers();
+  }
+
+  server.listen(PORT, () => {
+    console.log(`Server is running on PORT: ${PORT}`);
+  });
+};
+
+startServer();

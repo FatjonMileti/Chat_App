@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useChatStore } from "../store/useChatStore";
 import { useAuthStore } from "../store/useAuthStore";
 import SidebarSkeleton from "./skeletons/SidebarSkeleton";
-import { Users } from "lucide-react";
+import { Search, Users } from "lucide-react";
 
 const Sidebar = () => {
   const {
@@ -11,38 +11,59 @@ const Sidebar = () => {
     selectedUser,
     setSelectedUser,
     isUsersLoading,
-    subscribeToTyping,
-    unsubscribeFromTyping,
-    typingUsers
+    typingUsers,
   } = useChatStore();
 
-  const { onlineUsers } = useAuthStore();
+  const { authUser, onlineUsers } = useAuthStore();
   const [showOnlineOnly, setShowOnlineOnly] = useState(false);
-
-  useEffect(() => {
-    subscribeToTyping();
-    return () => unsubscribeFromTyping();
-  }, []);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     getUsers();
   }, [getUsers]);
 
-  const filteredUsers = showOnlineOnly
-    ? users.filter((user) => onlineUsers.includes(user._id))
-    : users;
+  const onlineContactsCount = onlineUsers.filter((id) => id !== authUser?._id).length;
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredUsers = users.filter((user) => {
+    if (showOnlineOnly && !onlineUsers.includes(user._id)) return false;
+    if (
+      normalizedQuery &&
+      !user.fullName?.toLowerCase().includes(normalizedQuery) &&
+      !user.email?.toLowerCase().includes(normalizedQuery)
+    ) {
+      return false;
+    }
+    return true;
+  });
 
   if (isUsersLoading) return <SidebarSkeleton />;
 
   return (
-    <aside className="h-full w-20 lg:w-72 border-r border-base-300 flex flex-col transition-all duration-200">
-      <div className="border-b border-base-300 w-full p-5">
+    <aside
+      className={`h-full border-r border-base-300 flex-col transition-all duration-200 w-full md:w-72 ${
+        selectedUser ? "hidden md:flex" : "flex"
+      }`}
+    >
+      <div className="border-b border-base-300 w-full p-4 space-y-3">
         <div className="flex items-center gap-2">
           <Users className="size-6" />
-          <span className="font-medium hidden lg:block">Contacts</span>
+          <span className="font-medium">Contacts</span>
         </div>
-        {/* TODO: Online filter toggle */}
-        <div className="mt-3 hidden lg:flex items-center gap-2">
+
+        <label className="input input-bordered input-sm flex items-center gap-2">
+          <Search className="size-4 opacity-50" />
+          <input
+            type="text"
+            className="grow"
+            placeholder="Search contacts..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search contacts"
+          />
+        </label>
+
+        <div className="flex items-center gap-2">
           <label className="cursor-pointer flex items-center gap-2">
             <input
               type="checkbox"
@@ -52,13 +73,13 @@ const Sidebar = () => {
             />
             <span className="text-sm">Show online only</span>
           </label>
-          <span className="text-xs text-zinc-500">
-            ({onlineUsers.length - 1} online)
+          <span className="text-xs text-base-content/60">
+            ({onlineContactsCount} online)
           </span>
         </div>
       </div>
 
-      <div className="overflow-y-auto w-full py-3">
+      <div className="overflow-y-auto w-full py-3 flex-1">
         {filteredUsers.map((user) => (
           <button
             key={user._id}
@@ -69,35 +90,39 @@ const Sidebar = () => {
               ${selectedUser?._id === user._id ? "bg-base-300 ring-1 ring-base-300" : ""}
             `}
           >
-            <div className="relative mx-auto lg:mx-0">
+            <div className="relative shrink-0">
               <img
                 src={user.profilePic || "/avatar.png"}
-                alt={user.name}
+                alt={user.fullName}
                 className="size-12 object-cover rounded-full"
               />
               {user.unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center font-bold">
-                  {user.unreadCount > 99 ? '99+' : user.unreadCount}
+                <span className="absolute -top-1 -right-1 bg-error text-error-content text-xs rounded-full min-w-5 h-5 px-1 flex items-center justify-center font-bold">
+                  {user.unreadCount > 99 ? "99+" : user.unreadCount}
                 </span>
               )}
               {onlineUsers.includes(user._id) && (
                 <span
-                  className="absolute bottom-0 right-0 size-3 bg-green-500 
-                  rounded-full ring-2 ring-zinc-900"
+                  className="absolute bottom-0 right-0 size-3 bg-green-500 rounded-full ring-2 ring-base-100"
                 />
               )}
             </div>
 
-            {/* User info - only visible on larger screens */}
-            <div className="hidden lg:block text-left min-w-0">
-              <div className={`font-medium truncate ${user.unreadCount > 0 ? 'font-bold text-red-500' : ''}`}>{user.fullName}</div>
+            <div className="text-left min-w-0 flex-1">
+              <div
+                className={`font-medium truncate ${
+                  user.unreadCount > 0 ? "font-bold text-primary" : ""
+                }`}
+              >
+                {user.fullName}
+              </div>
               <div className="text-sm">
                 {typingUsers?.has(user._id) ? (
                   <span className="text-primary animate-pulse">Typing...</span>
                 ) : onlineUsers.includes(user._id) ? (
-                  <span className="text-zinc-400">Online</span>
+                  <span className="text-base-content/60">Online</span>
                 ) : (
-                  <span className="text-zinc-500">Offline</span>
+                  <span className="text-base-content/40">Offline</span>
                 )}
               </div>
             </div>
@@ -105,7 +130,13 @@ const Sidebar = () => {
         ))}
 
         {filteredUsers.length === 0 && (
-          <div className="text-center text-zinc-500 py-4">No online users</div>
+          <div className="text-center text-base-content/50 py-6 text-sm px-4">
+            {normalizedQuery
+              ? "No matching contacts"
+              : showOnlineOnly
+                ? "No online users"
+                : "No contacts yet"}
+          </div>
         )}
       </div>
     </aside>

@@ -3,7 +3,6 @@ import { Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import toast from "react-hot-toast";
 
 import { AuthLayout } from "../components/AuthLayout";
 import { LogInSchema } from "./schemas";
@@ -13,23 +12,23 @@ export const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const { login } = useAuthQueries();
 
-  const { register, handleSubmit } = useForm({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
     resolver: zodResolver(LogInSchema),
     mode: "onChange",
   });
 
   const onSubmit = (data) => login.mutate(data);
 
-  const onError = (errors) => {
-    Object.values(errors).forEach((err) => err?.message && toast.error(err.message));
-  };
-
   return (
     <AuthLayout title="Welcome Back" subtitle="Sign in to your account">
-      <form onSubmit={handleSubmit(onSubmit, onError)} className="space-y-6">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
         {/* EMAIL */}
         <div className="form-control">
-          <label className="label">
+          <label className="label" htmlFor="login-email">
             <span className="label-text font-medium">Email</span>
           </label>
           <div className="relative">
@@ -37,17 +36,22 @@ export const LoginPage = () => {
               <Mail className="h-5 w-5 text-base-content/40" />
             </div>
             <input
+              id="login-email"
               type="email"
-              className="input input-bordered w-full pl-10"
+              autoComplete="email"
+              className={`input input-bordered w-full pl-10 ${errors.email ? "input-error" : ""}`}
               placeholder="you@example.com"
               {...register("email")}
             />
           </div>
+          {errors.email && (
+            <span className="text-error text-xs mt-1">{errors.email.message}</span>
+          )}
         </div>
 
         {/* PASSWORD */}
         <div className="form-control">
-          <label className="label">
+          <label className="label" htmlFor="login-password">
             <span className="label-text font-medium">Password</span>
           </label>
           <div className="relative">
@@ -55,8 +59,10 @@ export const LoginPage = () => {
               <Lock className="h-5 w-5 text-base-content/40" />
             </div>
             <input
+              id="login-password"
               type={showPassword ? "text" : "password"}
-              className="input input-bordered w-full pl-10"
+              autoComplete="current-password"
+              className={`input input-bordered w-full pl-10 pr-10 ${errors.password ? "input-error" : ""}`}
               placeholder="••••••••"
               {...register("password")}
             />
@@ -64,6 +70,7 @@ export const LoginPage = () => {
               type="button"
               className="absolute inset-y-0 right-0 pr-3 flex items-center"
               onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
             >
               {showPassword ? (
                 <EyeOff className="h-5 w-5 text-base-content/40" />
@@ -72,6 +79,9 @@ export const LoginPage = () => {
               )}
             </button>
           </div>
+          {errors.password && (
+            <span className="text-error text-xs mt-1">{errors.password.message}</span>
+          )}
         </div>
 
         {/* SUBMIT */}
