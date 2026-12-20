@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import axios from "axios";
 import toast from "react-hot-toast";
 import {
   checkAuthQuery,
@@ -7,16 +8,33 @@ import {
   logoutMutation,
   updateProfileMutation,
 } from "../api/authApi";
-
 import { useAuthStore } from "../store/useAuthStore";
 import { useChatStore } from "../store/useChatStore";
+import type {
+  ApiErrorResponse,
+  LoginPayload,
+  SignupPayload,
+  UpdateProfilePayload,
+  User,
+} from "../types";
 
-export const useAuthQueries = ({ enableCheckAuth = false } = {}) => {
+const getErrorMessage = (error: unknown, fallback: string): string => {
+  if (axios.isAxiosError<ApiErrorResponse>(error)) {
+    return error.response?.data?.message || fallback;
+  }
+  return fallback;
+};
+
+interface UseAuthQueriesOptions {
+  enableCheckAuth?: boolean;
+}
+
+export const useAuthQueries = ({ enableCheckAuth = false }: UseAuthQueriesOptions = {}) => {
   const queryClient = useQueryClient();
   const { setAuthUser, connectSocket, disconnectSocket } = useAuthStore();
   const { resetChatState } = useChatStore();
 
-  const checkAuth = useQuery({
+  const checkAuth = useQuery<User | null>({
     queryKey: ["authUser"],
     queryFn: async () => {
       try {
@@ -35,7 +53,7 @@ export const useAuthQueries = ({ enableCheckAuth = false } = {}) => {
     staleTime: Infinity,
   });
 
-  const signup = useMutation({
+  const signup = useMutation<User, unknown, SignupPayload>({
     mutationFn: signupMutation,
     onSuccess: (user) => {
       queryClient.setQueryData(["authUser"], user);
@@ -44,11 +62,11 @@ export const useAuthQueries = ({ enableCheckAuth = false } = {}) => {
       toast.success("Account created successfully");
     },
     onError: (error) => {
-      toast.error(error?.response?.data?.message || "Signup failed");
+      toast.error(getErrorMessage(error, "Signup failed"));
     },
   });
 
-  const login = useMutation({
+  const login = useMutation<User, unknown, LoginPayload>({
     mutationFn: loginMutation,
     onSuccess: (user) => {
       queryClient.setQueryData(["authUser"], user);
@@ -57,11 +75,11 @@ export const useAuthQueries = ({ enableCheckAuth = false } = {}) => {
       toast.success("Logged in successfully");
     },
     onError: (error) => {
-      toast.error(error?.response?.data?.message || "Login failed");
+      toast.error(getErrorMessage(error, "Login failed"));
     },
   });
 
-  const logout = useMutation({
+  const logout = useMutation<{ message: string }, unknown, void>({
     mutationFn: logoutMutation,
     onSuccess: () => {
       queryClient.setQueryData(["authUser"], null);
@@ -71,11 +89,11 @@ export const useAuthQueries = ({ enableCheckAuth = false } = {}) => {
       toast.success("Logged out successfully");
     },
     onError: (error) => {
-      toast.error(error?.response?.data?.message || "Logout failed");
+      toast.error(getErrorMessage(error, "Logout failed"));
     },
   });
 
-  const updateProfile = useMutation({
+  const updateProfile = useMutation<User, unknown, UpdateProfilePayload>({
     mutationFn: updateProfileMutation,
     onSuccess: (user) => {
       queryClient.setQueryData(["authUser"], user);
@@ -83,7 +101,7 @@ export const useAuthQueries = ({ enableCheckAuth = false } = {}) => {
       toast.success("Profile updated successfully");
     },
     onError: (error) => {
-      toast.error(error?.response?.data?.message || "Profile update failed");
+      toast.error(getErrorMessage(error, "Profile update failed"));
     },
   });
 

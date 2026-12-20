@@ -18,7 +18,8 @@ A full-stack real-time messaging application built with React, Vite, Tailwind CS
 ## Tech Stack
 
 ### Backend
-- Node.js (ES Modules) + Express 4
+- TypeScript 5 (strict mode) + Node.js (ES Modules) + Express 4
+- `tsx` for development & seeding; `tsc` compiles to `backend/dist/`
 - Socket.IO 4 (JWT-authenticated connections)
 - MongoDB with Mongoose 8
 - Redis (`redis-orm-lite`) with in-memory fallback for socket presence tracking
@@ -26,7 +27,7 @@ A full-stack real-time messaging application built with React, Vite, Tailwind CS
 - `jsonwebtoken`, `bcryptjs`, `cookie-parser`, `cors`, `helmet`, `dotenv`
 
 ### Frontend
-- React 18 + Vite 5
+- TypeScript 5 (strict mode) + React 18 + Vite 5
 - React Router 6
 - Zustand 5 (auth/socket, chat, theme stores)
 - TanStack Query 5 + Axios
@@ -38,63 +39,70 @@ A full-stack real-time messaging application built with React, Vite, Tailwind CS
 
 ```text
 Chat_App/
-├── package.json                       # Root build & start scripts
+├── package.json                       # Root build, typecheck & start scripts
 ├── backend/
 │   ├── package.json
+│   ├── tsconfig.json                  # Strict NodeNext TypeScript config
 │   └── src/
-│       ├── index.js                   # Express app, middleware, SPA fallback, startup
+│       ├── index.ts                   # Express app, middleware, SPA fallback, startup
+│       ├── types/
+│       │   ├── express.d.ts           # Express Request user augmentation
+│       │   └── redis-orm-lite.d.ts    # Ambient types for redis-orm-lite
 │       ├── controllers/
-│       │   ├── auth.controller.js     # Signup, login, logout, profile update, checkAuth
-│       │   └── message.controller.js  # Sidebar users, messages, mark-as-read, sendMessage
+│       │   ├── auth.controller.ts     # Signup, login, logout, profile update, checkAuth
+│       │   └── message.controller.ts  # Sidebar users, messages, mark-as-read, sendMessage
 │       ├── lib/
-│       │   ├── cloudinary.js          # Cloudinary config
-│       │   ├── db.js                  # MongoDB connection
-│       │   ├── redis.js               # Redis initialization & connection state
-│       │   ├── socket.js              # Socket.IO server, JWT auth, presence & typing events
-│       │   └── utils.js               # JWT & cookie helpers
+│       │   ├── cloudinary.ts          # Cloudinary config
+│       │   ├── db.ts                  # MongoDB connection
+│       │   ├── redis.ts               # Redis initialization & connection state
+│       │   ├── socket.ts              # Socket.IO server, JWT auth, presence & typing events
+│       │   └── utils.ts               # JWT & cookie helpers
 │       ├── middleware/
-│       │   └── auth.middleware.js     # Route protection (cookie or Bearer token)
+│       │   └── auth.middleware.ts     # Route protection (cookie or Bearer token)
 │       ├── models/
-│       │   ├── message.model.js       # Message schema + compound indexes
-│       │   ├── RedisUser.js           # Redis model for active sockets
-│       │   └── user.model.js          # User schema
+│       │   ├── message.model.ts       # Message schema + compound indexes
+│       │   ├── RedisUser.ts           # Redis model for active sockets
+│       │   └── user.model.ts          # User schema
 │       ├── routes/
-│       │   ├── auth.route.js          # /api/auth routes
-│       │   └── message.route.js       # /api/messages routes
+│       │   ├── auth.route.ts          # /api/auth routes
+│       │   └── message.route.ts       # /api/messages routes
 │       ├── seeds/
-│       │   └── user.seed.js           # Idempotent demo user seed script
+│       │   └── user.seed.ts           # Idempotent demo user seed script
 │       └── sevices/
-│           └── socket-user.service.js # Socket tracking (Redis + in-memory fallback)
+│           └── socket-user.service.ts # Socket tracking (Redis + in-memory fallback)
 └── frontend/
     ├── package.json
-    ├── vite.config.js                 # Vite config & /api + /socket.io proxy
+    ├── tsconfig.json                  # Strict React/Vite TypeScript config
+    ├── vite.config.ts                 # Vite config & /api + /socket.io proxy
     └── src/
-        ├── App.jsx                    # Routes & auth gating
-        ├── main.jsx                   # Entry point (StrictMode, QueryClient, Router)
+        ├── App.tsx                    # Routes & auth gating
+        ├── main.tsx                   # Entry point (StrictMode, QueryClient, Router)
+        ├── vite-env.d.ts
+        ├── types/index.ts             # Shared frontend domain types
         ├── api/authApi.ts             # Auth API helpers
         ├── hooks/useAuthQueries.ts    # TanStack Query auth hooks
         ├── lib/
-        │   ├── axios.js               # Axios instance (baseURL: /api, withCredentials)
-        │   └── utils.js               # Message timestamp formatter
+        │   ├── axios.ts               # Axios instance (baseURL: /api, withCredentials)
+        │   └── utils.ts               # Message timestamp formatter
         ├── store/
-        │   ├── useAuthStore.js        # Auth user, onlineUsers, socket lifecycle
-        │   ├── useChatStore.js        # Users, messages, typing state, socket subscriptions
-        │   └── useThemeStore.js       # Persisted daisyUI theme
+        │   ├── useAuthStore.ts        # Auth user, onlineUsers, socket lifecycle
+        │   ├── useChatStore.ts        # Users, messages, typing state, socket subscriptions
+        │   └── useThemeStore.ts       # Persisted daisyUI theme
         ├── pages/
-        │   ├── HomePage.jsx
-        │   ├── LoginPage.jsx
-        │   ├── SignUpPage.jsx
-        │   ├── ProfilePage.jsx
-        │   ├── SettingsPage.jsx
-        │   └── schemas.js             # Zod validation schemas
+        │   ├── HomePage.tsx
+        │   ├── LoginPage.tsx
+        │   ├── SignUpPage.tsx
+        │   ├── ProfilePage.tsx
+        │   ├── SettingsPage.tsx
+        │   └── schemas.ts             # Zod validation schemas
         └── components/
-            ├── AuthLayout.jsx
-            ├── ChatContainer.jsx
-            ├── ChatHeader.jsx
-            ├── MessageInput.jsx
-            ├── Navbar.jsx
-            ├── NoChatSelected.jsx
-            ├── Sidebar.jsx
+            ├── AuthLayout.tsx
+            ├── ChatContainer.tsx
+            ├── ChatHeader.tsx
+            ├── MessageInput.tsx
+            ├── Navbar.tsx
+            ├── NoChatSelected.tsx
+            ├── Sidebar.tsx
             └── skeletons/
 ```
 
@@ -134,7 +142,7 @@ REDIS_USERNAME=
 REDIS_PASSWORD=
 ```
 
-> **Note for frontend development:** By default, [vite.config.js](frontend/vite.config.js) proxies `/api` and `/socket.io` to `http://localhost:3000`. If your backend runs on a different URL or port, set `VITE_API_TARGET` when starting Vite.
+> **Note for frontend development:** By default, [vite.config.ts](frontend/vite.config.ts) proxies `/api` and `/socket.io` to `http://localhost:3000`. If your backend runs on a different URL or port, set `VITE_API_TARGET` in `frontend/.env`.
 
 ## Getting Started
 
@@ -182,14 +190,18 @@ The backend serves the built frontend from `frontend/dist` and handles SPA routi
 
 | Scope | Command | Description |
 | :--- | :--- | :--- |
-| Root | `npm run build` | Install backend & frontend deps and build the frontend |
-| Root | `npm start` | Start the backend server (`node src/index.js`) |
-| Backend | `npm run dev` | Run backend with `nodemon` |
-| Backend | `npm start` | Run backend with `node` |
-| Backend | `npm run seed` | Seed sample users into MongoDB |
+| Root | `npm run build` | Install backend & frontend deps and build both packages |
+| Root | `npm run typecheck` | Run TypeScript checks across backend & frontend |
+| Root | `npm start` | Start the compiled backend server (`node dist/index.js`) |
+| Backend | `npm run dev` | Run backend with `tsx watch` |
+| Backend | `npm run build` | Compile TypeScript into `backend/dist/` |
+| Backend | `npm run typecheck` | Run `tsc --noEmit` on backend |
+| Backend | `npm start` | Run compiled backend (`node dist/index.js`) |
+| Backend | `npm run seed` | Seed sample users into MongoDB (`tsx`) |
 | Frontend | `npm run dev` | Start Vite dev server on port `5000` |
-| Frontend | `npm run build` | Build production assets into `frontend/dist` |
-| Frontend | `npm run lint` | Run ESLint on frontend JS/JSX files |
+| Frontend | `npm run build` | Typecheck and build production assets into `frontend/dist` |
+| Frontend | `npm run typecheck` | Run `tsc --noEmit` on frontend |
+| Frontend | `npm run lint` | Run ESLint on frontend TypeScript/TSX files |
 | Frontend | `npm run preview` | Preview the built frontend locally |
 
 ## API Endpoints
